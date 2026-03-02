@@ -7,7 +7,11 @@ export function handleErrors(
   logger?: Logger,
   fallbackMessage = 'Internal service error',
 ) {
-  logger?.error(fallbackMessage, error as Error);
+  if (error instanceof Error) {
+    logger?.error(error.message, error.stack, 'Error Handler');
+  } else {
+    logger?.error(fallbackMessage, error as Error);
+  }
 
   if (error instanceof RpcException) {
     throw error;
