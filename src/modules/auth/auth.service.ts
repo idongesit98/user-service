@@ -99,6 +99,7 @@ export class AuthService {
           verificationLink: link,
         }),
       );
+
       return {
         message:
           'User created successfully, Please verify your email using the OTP sent',
@@ -165,7 +166,7 @@ export class AuthService {
     return this.verifyEmail({
       data,
       repository: this.userRepository,
-      accountType: 'vendor',
+      accountType: 'user',
     });
   }
 
@@ -173,49 +174,50 @@ export class AuthService {
     return this.verifyEmail({
       data,
       repository: this.userRepository,
-      accountType: 'user',
+      accountType: 'vendor',
     });
   }
 
   async loginUsers(loginDto: LoginDto) {
-    const user = await this.userRepository.findOne({
-      where: { email: loginDto.email },
-    });
-
-    const vendor = !user
-      ? await this.vendorRepository.findOne({
-          where: { email: loginDto.email },
-        })
-      : null;
-
-    const account = user ?? vendor;
-
-    if (!account) {
-      throw new RpcException({
-        statusCode: HttpStatus.UNAUTHORIZED,
-        message: 'Invalid credentials',
-      });
-    }
-
-    if (!account.isEmailVerified) {
-      throw new RpcException({
-        statusCode: HttpStatus.FORBIDDEN,
-        message: 'Please verify your email before logging in',
-      });
-    }
-
-    const isPasswordValid = await comparePassword(
-      loginDto.password,
-      account.password,
-    );
-
-    if (!isPasswordValid) {
-      throw new RpcException({
-        statusCode: HttpStatus.UNAUTHORIZED,
-        message: 'Invalid credentials',
-      });
-    }
     try {
+      const user = await this.userRepository.findOne({
+        where: { email: loginDto.email },
+      });
+
+      const vendor = !user
+        ? await this.vendorRepository.findOne({
+            where: { email: loginDto.email },
+          })
+        : null;
+
+      const account = user ?? vendor;
+
+      if (!account) {
+        throw new RpcException({
+          statusCode: HttpStatus.UNAUTHORIZED,
+          message: 'Invalid credentials',
+        });
+      }
+
+      if (!account.isEmailVerified) {
+        throw new RpcException({
+          statusCode: HttpStatus.FORBIDDEN,
+          message: 'Please verify your email before logging in',
+        });
+      }
+
+      const isPasswordValid = await comparePassword(
+        loginDto.password,
+        account.password,
+      );
+
+      if (!isPasswordValid) {
+        throw new RpcException({
+          statusCode: HttpStatus.UNAUTHORIZED,
+          message: 'Invalid credentials',
+        });
+      }
+
       const payload: JwtPayload = {
         sub: account.id,
         email: account.email,
@@ -362,13 +364,10 @@ export class AuthService {
           Deleted: vendor,
         };
       }
-
-      if (!user || !vendor) {
-        throw new RpcException({
-          status: HttpStatus.NOT_FOUND,
-          message: 'Users not found',
-        });
-      }
+      throw new RpcException({
+        status: HttpStatus.NOT_FOUND,
+        message: 'Users not found',
+      });
     } catch (error) {
       handleErrors(error, this.logger, 'Failed to delete user');
     }
