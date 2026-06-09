@@ -38,6 +38,8 @@ export interface VerifyOtpConfig<T extends OtpVerifiableEntity> {
 export interface FindAllConfig<T extends ObjectLiteral> {
   repository: Repository<T>;
   accountType: 'user' | 'vendor';
+  limit?: number;
+  cursor?: string;
 }
 
 export interface FindOneConfig<T extends ObjectLiteral> {

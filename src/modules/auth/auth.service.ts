@@ -292,17 +292,21 @@ export class AuthService {
     });
   }
 
-  async allUser() {
+  async allUser(limit?: number, cursor?: string) {
     return this.findAll({
       repository: this.userRepository,
       accountType: 'user',
+      limit,
+      cursor,
     });
   }
 
-  async allVendors() {
+  async allVendors(limit?: number, cursor?: string) {
     return this.findAll({
       repository: this.vendorRepository,
       accountType: 'vendor',
+      limit,
+      cursor,
     });
   }
 
@@ -419,6 +423,7 @@ export class AuthService {
       const otp = generateOtp();
       this.logger.log(`Generated OTP for ${email}: ${otp}`);
       const link = `${this.configService.get<string>('url.front')}/${config.urlPath}?email=${email}&emailVerifiedOtp=${otp}`;
+
       const hashOtp = await hashPasswordAndOtp(otp);
 
       entity.emailVerificationOtp = hashOtp;
@@ -500,20 +505,38 @@ export class AuthService {
   private async findAll<T extends ObjectLiteral>({
     repository,
     accountType,
+    limit = 20,
+    cursor,
   }: FindAllConfig<T>) {
     try {
-      const results = await repository.find({});
+      const queryBuilder = repository
+        .createQueryBuilder('entity')
+        .orderBy('entity.createdAt', 'DESC')
+        .addOrderBy('entity.id', 'DESC')
+        .take(limit + 1);
 
-      if (!results.length) {
-        throw new RpcException({
-          statusCode: HttpStatus.NOT_FOUND,
-          message: `No ${accountType} exists`,
+      if (cursor) {
+        queryBuilder.where('entity.id > :cursor', {
+          cursor: Number(cursor),
         });
+      }
+      const results = await queryBuilder.getMany();
+
+      const hasNextPage = results.length > limit;
+
+      if (hasNextPage) {
+        results.pop();
       }
 
       return {
         message: `${accountType}s retrieved successfully`,
         data: results,
+        pagination: {
+          // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
+          nextCursor:
+            results.length > 0 ? results[results.length - 1]['id'] : null,
+          hasNextPage,
+        },
       };
     } catch (error) {
       handleErrors(error, this.logger, `Failed to get all ${accountType}s`);
